@@ -71,8 +71,11 @@ def fetch_wikimedia_image(query, output_path):
     return False
 
 def main():
-    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-        config = json.load(f)
+                if not ok:
+                fb_query = scene.get("fallback_query", scene["query"])
+                print(f"[FALLBACK] Mencari alternatif Pixabay untuk scene {sid}: {fb_query}")
+                fetch_pixabay_video(fb_query, MEDIA_DIR / f"scene_{sid:02d}.mp4")
+
 
     for scene in config["scenes"]:
         sid = scene["id"]
