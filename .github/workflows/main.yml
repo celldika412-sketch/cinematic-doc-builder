@@ -21,6 +21,7 @@ jobs:
       - name: Install FFmpeg & Dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Fetch Footage & Render Video
