@@ -2,8 +2,10 @@ import asyncio
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 import edge_tts
+from gtts import gTTS
 
 CONFIG_PATH = "config/demon_core.json"
 TEMP_DIR = Path("temp_clips")
@@ -13,14 +15,31 @@ OUTPUT_FILE = Path("output/final_video.mp4")
 TEMP_DIR.mkdir(exist_ok=True)
 OUTPUT_FILE.parent.mkdir(exist_ok=True)
 
-VOICE = "id-ID-ArdiNeural"  # Suara pria natural Bahasa Indonesia (opsi wanita: id-ID-GadisNeural)
+VOICE = "id-ID-ArdiNeural"
 
 def run_cmd(cmd):
     subprocess.run(cmd, check=True)
 
-async def make_tts(text, out_mp3):
+async def try_edge_tts(text, out_mp3):
     communicate = edge_tts.Communicate(text, VOICE, rate="-5%")
     await communicate.save(str(out_mp3))
+
+def generate_voice(text, out_mp3):
+    for attempt in range(2):
+        try:
+            asyncio.run(try_edge_tts(text, out_mp3))
+            return True
+        except Exception as e:
+            print(f"[RETRY edge-tts {attempt+1}/2] {e}")
+            time.sleep(2)
+    print("[FALLBACK] Beralih ke gTTS Bahasa Indonesia...")
+    try:
+        tts = gTTS(text=text, lang="id", slow=False)
+        tts.save(str(out_mp3))
+        return True
+    except Exception as e:
+        print(f"[GAGAL TTS] {e}")
+        return False
 
 def get_audio_duration(audio_path):
     res = subprocess.run(
@@ -52,11 +71,13 @@ def render_scene(scene, width, height, fps):
         print(f"[SKIP] Scene {sid} dilewati karena file media tidak tersedia.")
         return None
 
-    # Buat suara narasi otomatis & ukur durasinya
     if narration:
-        print(f"Membuat narasi TTS scene {sid}...")
-        asyncio.run(make_tts(narration, audio_path))
-        duration = get_audio_duration(audio_path) + 0.8  # +0.8 detik jeda napas antar-scene
+        print(f"Membuat narasi scene {sid}...")
+        if generate_voice(narration, audio_path):
+            duration = get_audio_duration(audio_path) + 0.8
+        else:
+            duration = float(scene.get("duration", 10))
+            audio_path = None
     else:
         duration = float(scene.get("duration", 8))
         audio_path = None
