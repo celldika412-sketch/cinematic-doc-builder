@@ -1,6 +1,3 @@
 requests
-requests
-edge-tts
-requests
 edge-tts
 gTTS
