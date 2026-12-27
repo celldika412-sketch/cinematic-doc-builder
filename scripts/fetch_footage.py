@@ -61,7 +61,6 @@ def fetch_wikimedia_image(query, output_path):
         info = page.get("imageinfo", [{}])[0]
         mime = info.get("mime", "")
         if mime.startswith("image/jpeg") or mime.startswith("image/png"):
-            # Gunakan thumburl 1920px jika tersedia agar lebih ringan & jarang kena limit
             img_url = info.get("thumburl") or info.get("url")
             if download_file(img_url, output_path, headers=HEADERS_WIKI):
                 print(f"[OK] Wikimedia archive: {output_path}")
@@ -71,11 +70,8 @@ def fetch_wikimedia_image(query, output_path):
     return False
 
 def main():
-                if not ok:
-                fb_query = scene.get("fallback_query", scene["query"])
-                print(f"[FALLBACK] Mencari alternatif Pixabay untuk scene {sid}: {fb_query}")
-                fetch_pixabay_video(fb_query, MEDIA_DIR / f"scene_{sid:02d}.mp4")
-
+    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+        config = json.load(f)
 
     for scene in config["scenes"]:
         sid = scene["id"]
@@ -83,9 +79,9 @@ def main():
             out = MEDIA_DIR / f"scene_{sid:02d}.jpg"
             ok = fetch_wikimedia_image(scene["query"], out)
             if not ok:
-                # Fallback ke Pixabay supaya build tetap jalan
-                print(f"[FALLBACK] Mencari alternatif video Pixabay untuk scene {sid}...")
-                fetch_pixabay_video(scene["query"], MEDIA_DIR / f"scene_{sid:02d}.mp4")
+                fb_query = scene.get("fallback_query", scene["query"])
+                print(f"[FALLBACK] Mencari alternatif Pixabay untuk scene {sid}: {fb_query}")
+                fetch_pixabay_video(fb_query, MEDIA_DIR / f"scene_{sid:02d}.mp4")
         else:
             out = MEDIA_DIR / f"scene_{sid:02d}.mp4"
             fetch_pixabay_video(scene["query"], out)
