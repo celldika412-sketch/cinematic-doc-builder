@@ -1,7 +1,9 @@
+import asyncio
 import json
 import os
 import subprocess
 from pathlib import Path
+import edge_tts
 
 CONFIG_PATH = "config/demon_core.json"
 TEMP_DIR = Path("temp_clips")
@@ -11,20 +13,35 @@ OUTPUT_FILE = Path("output/final_video.mp4")
 TEMP_DIR.mkdir(exist_ok=True)
 OUTPUT_FILE.parent.mkdir(exist_ok=True)
 
+VOICE = "id-ID-ArdiNeural"  # Suara pria natural Bahasa Indonesia (opsi wanita: id-ID-GadisNeural)
+
 def run_cmd(cmd):
     subprocess.run(cmd, check=True)
 
+async def make_tts(text, out_mp3):
+    communicate = edge_tts.Communicate(text, VOICE, rate="-5%")
+    await communicate.save(str(out_mp3))
+
+def get_audio_duration(audio_path):
+    res = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1", str(audio_path)
+        ],
+        capture_output=True, text=True, check=True
+    )
+    return float(res.stdout.strip())
+
 def render_scene(scene, width, height, fps):
     sid = scene["id"]
-    duration = scene["duration"]
+    narration = scene.get("narration", "").strip()
     motion = scene.get("motion", "zoom_in")
-    frames = duration * fps
     out_clip = TEMP_DIR / f"scene_{sid:02d}.mp4"
+    audio_path = TEMP_DIR / f"voice_{sid:02d}.mp3"
 
     img_src = MEDIA_DIR / f"scene_{sid:02d}.jpg"
     vid_src = MEDIA_DIR / f"scene_{sid:02d}.mp4"
 
-    # Cek mana file yang benar-benar ada
     if img_src.exists():
         media_type = "image"
         src = img_src
@@ -35,7 +52,16 @@ def render_scene(scene, width, height, fps):
         print(f"[SKIP] Scene {sid} dilewati karena file media tidak tersedia.")
         return None
 
-    # Filter warna dokumenter dingin (archival cold)
+    # Buat suara narasi otomatis & ukur durasinya
+    if narration:
+        print(f"Membuat narasi TTS scene {sid}...")
+        asyncio.run(make_tts(narration, audio_path))
+        duration = get_audio_duration(audio_path) + 0.8  # +0.8 detik jeda napas antar-scene
+    else:
+        duration = float(scene.get("duration", 8))
+        audio_path = None
+
+    frames = int(duration * fps)
     color_grade = "eq=contrast=1.18:brightness=-0.04:saturation=0.50,vignette=PI/4"
     label_text = scene.get("label", "").replace("'", "\\'")
     drawtext = (
@@ -43,42 +69,47 @@ def render_scene(scene, width, height, fps):
         f"x=50:y=h-70:box=1:boxcolor=black@0.45:boxborderw=8"
         if label_text else ""
     )
-
     fade_out_start = max(0, duration - 0.5)
 
     if media_type == "image":
         if motion == "zoom_in":
-            zp = f"zoompan=z='min(zoom+0.0008,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
+            zp = f"zoompan=z='min(zoom+0.0006,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
         elif motion == "zoom_out":
-            zp = f"zoompan=z='if(lte(zoom,1.0),1.15,max(1.0,zoom-0.0008))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
+            zp = f"zoompan=z='if(lte(zoom,1.0),1.15,max(1.0,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
         else:
-            zp = f"zoompan=z='1.12':x='if(lte(on,1),0,min(x+0.4,iw-iw/zoom))':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
+            zp = f"zoompan=z='1.12':x='if(lte(on,1),0,min(x+0.35,iw-iw/zoom))':y='ih/2-(ih/zoom/2)':d={frames}:s={width}x{height}:fps={fps}"
 
         vf = f"scale=2560:-1,{zp},{color_grade},format=yuv420p"
         if drawtext:
             vf += f",{drawtext}"
         vf += f",fade=t=in:st=0:d=0.5,fade=t=out:st={fade_out_start}:d=0.5"
-
-        cmd = [
-            "ffmpeg", "-y", "-loop", "1", "-i", str(src),
-            "-t", str(duration), "-vf", vf,
-            "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-            "-an", str(out_clip)
-        ]
+        video_in = ["-loop", "1", "-i", str(src)]
     else:
         vf = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},fps={fps},{color_grade},format=yuv420p"
         if drawtext:
             vf += f",{drawtext}"
         vf += f",fade=t=in:st=0:d=0.5,fade=t=out:st={fade_out_start}:d=0.5"
+        video_in = ["-stream_loop", "-1", "-i", str(src)]
 
+    if audio_path and audio_path.exists():
         cmd = [
-            "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(src),
-            "-t", str(duration), "-vf", vf,
+            "ffmpeg", "-y", *video_in, "-i", str(audio_path),
+            "-t", f"{duration:.2f}", "-vf", vf,
             "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-            "-an", str(out_clip)
+            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+            str(out_clip)
+        ]
+    else:
+        cmd = [
+            "ffmpeg", "-y", *video_in,
+            "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+            "-t", f"{duration:.2f}", "-vf", vf,
+            "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+            "-c:a", "aac", "-b:a", "192k", "-shortest",
+            str(out_clip)
         ]
 
-    print(f"Rendering scene {sid} ({media_type})...")
+    print(f"Rendering scene {sid} ({media_type}, {duration:.1f}s)...")
     run_cmd(cmd)
     return out_clip
 
@@ -103,10 +134,10 @@ def build_final():
         for p in clip_paths:
             f.write(f"file '{p.resolve()}'\n")
 
-    silent_video = TEMP_DIR / "video_merged.mp4"
+    merged_video = TEMP_DIR / "video_with_voice.mp4"
     run_cmd([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-        "-c", "copy", str(silent_video)
+        "-c", "copy", str(merged_video)
     ])
 
     music = config.get("music")
@@ -117,10 +148,10 @@ def build_final():
     if has_music and has_sfx:
         run_cmd([
             "ffmpeg", "-y",
-            "-i", str(silent_video),
+            "-i", str(merged_video),
             "-stream_loop", "-1", "-i", music,
             "-stream_loop", "-1", "-i", sfx,
-            "-filter_complex", "[1:a]volume=0.22[m];[2:a]volume=0.10[s];[m][s]amix=inputs=2:duration=shortest[aout]",
+            "-filter_complex", "[0:a]volume=1.0[v];[1:a]volume=0.18[m];[2:a]volume=0.08[s];[v][m][s]amix=inputs=3:duration=first[aout]",
             "-map", "0:v", "-map", "[aout]",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
             str(OUTPUT_FILE)
@@ -128,17 +159,17 @@ def build_final():
     elif has_music:
         run_cmd([
             "ffmpeg", "-y",
-            "-i", str(silent_video),
+            "-i", str(merged_video),
             "-stream_loop", "-1", "-i", music,
-            "-filter_complex", "[1:a]volume=0.25[aout]",
+            "-filter_complex", "[0:a]volume=1.0[v];[1:a]volume=0.18[m];[v][m]amix=inputs=2:duration=first[aout]",
             "-map", "0:v", "-map", "[aout]",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
             str(OUTPUT_FILE)
         ])
     else:
-        run_cmd(["ffmpeg", "-y", "-i", str(silent_video), "-c", "copy", str(OUTPUT_FILE)])
+        run_cmd(["ffmpeg", "-y", "-i", str(merged_video), "-c", "copy", str(OUTPUT_FILE)])
 
-    print(f"Selesai! Video dokumenter tersimpan di: {OUTPUT_FILE}")
+    print(f"Selesai! Video dokumenter bersuara tersimpan di: {OUTPUT_FILE}")
 
 if __name__ == "__main__":
     build_final()
