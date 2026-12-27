@@ -1,0 +1,98 @@
+{
+  "title": "The Demon Core",
+  "aspect_ratio": "16:9",
+  "resolution": [1920, 1080],
+  "fps": 30,
+  "music": "assets/music/dark_orchestra.mp3",
+  "sfx_geiger": "assets/sfx/geiger_counter.wav",
+  "scenes": [
+    {
+      "id": 1,
+      "part": "Pembuka",
+      "type": "video",
+      "source": "pexels",
+      "query": "desert aerial dark moody",
+      "duration": 8,
+      "motion": "none",
+      "label": "New Mexico, 1945",
+      "narration": "Di sebuah laboratorium tersembunyi di gurun New Mexico, sebuah bola plutonium kecil menyimpan potensi bencana yang kelak dikenal sebagai Demon Core."
+    },
+    {
+      "id": 2,
+      "part": "Harry Daghlian (1945)",
+      "type": "image",
+      "source": "wikimedia",
+      "query": "Harry Daghlian",
+      "duration": 9,
+      "motion": "zoom_in",
+      "label": "Arsip Publik - Harry Daghlian",
+      "narration": "Pada 21 Agustus 1945, fisikawan Harry Daghlian bekerja sendirian menyusun bata tungsten karbida di sekitar inti plutonium tersebut."
+    },
+    {
+      "id": 3,
+      "part": "Harry Daghlian (1945)",
+      "type": "image",
+      "source": "wikimedia",
+      "query": "Daghlian criticality accident",
+      "duration": 9,
+      "motion": "pan_right",
+      "label": "Ilustrasi Arsip - Rekonstruksi LANL",
+      "narration": "Satu bata yang tergelincir dari tangannya jatuh tepat ke atas inti. Seketika, kilatan cahaya biru menyambar ruangan dan paparan radiasi fatal terjadi."
+    },
+    {
+      "id": 4,
+      "part": "Louis Slotin (1946)",
+      "type": "image",
+      "source": "wikimedia",
+      "query": "Louis Slotin",
+      "duration": 9,
+      "motion": "zoom_in",
+      "label": "Arsip Publik - Louis Slotin",
+      "narration": "Sembilan bulan kemudian, pada Mei 1946, fisikawan Kanada Louis Slotin melakukan eksperimen berbahaya yang disebut menggoda ekor naga."
+    },
+    {
+      "id": 5,
+      "part": "Louis Slotin (1946)",
+      "type": "video",
+      "source": "pexels",
+      "query": "metal tools dark laboratory",
+      "duration": 8,
+      "motion": "none",
+      "label": "Ilustrasi Mekanisme",
+      "narration": "Slotin hanya menggunakan sebatang obeng pipih untuk menahan agar dua kubah berilium tidak menutup penuh di atas inti plutonium."
+    },
+    {
+      "id": 6,
+      "part": "Louis Slotin (1946)",
+      "type": "image",
+      "source": "wikimedia",
+      "query": "Slotin criticality accident recreation",
+      "duration": 10,
+      "motion": "zoom_out",
+      "label": "Arsip LANL - Rekonstruksi 1946",
+      "narration": "Saat obeng itu tergelincir, reaksi berantai terjadi seketika. Slotin langsung mengangkat kubah dengan tangan kosong untuk menyelamatkan rekan-rekannya."
+    },
+    {
+      "id": 7,
+      "part": "Warisan Keselamatan",
+      "type": "video",
+      "source": "pexels",
+      "query": "robotic arm laboratory control",
+      "duration": 9,
+      "motion": "none",
+      "label": "Ilustrasi - Kendali Jarak Jauh",
+      "narration": "Kematian keduanya memaksa dunia sains mengakhiri eksperimen kekritisan manual selamanya dan beralih ke protokol kendali jarak jauh."
+    },
+    {
+      "id": 8,
+      "part": "Penutup",
+      "type": "video",
+      "source": "pexels",
+      "query": "nuclear cooling tower misty",
+      "duration": 8,
+      "motion": "none",
+      "label": "Warisan Keselamatan Nuklir",
+      "narration": "Dari dua tragedi sunyi itu, lahirlah standar keselamatan nuklir modern yang melindungi nyawa hingga hari ini."
+    }
+  ]
+}
